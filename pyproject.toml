@@ -1,0 +1,70 @@
+[build-system]
+requires = ["scikit-build-core>=0.10", "nanobind>=3.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "scan135"
+version = "0.1.0b1"
+description = "Python bindings for scan135, the native driver library for the Plustek OpticFilm 135i film scanner"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["scanner", "film", "slide", "plustek", "opticfilm", "libusb"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: C++",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Graphics :: Capture :: Scanners",
+    "Typing :: Typed",
+]
+dependencies = ["numpy>=1.23"]
+
+[project.urls]
+Repository = "https://github.com/Freeviv/scan135_py"
+"C++ library" = "https://github.com/Freeviv/scan135"
+
+# PEP 735 dependency groups: `pip install --group test` (pip >= 25.1) or `uv sync --group test`.
+[dependency-groups]
+test = ["pytest>=8"]
+dev = [{ include-group = "test" }, "mypy>=1.10", "ruff>=0.5"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.25"
+build-dir = "build/{wheel_tag}"
+# One abi3 wheel for every CPython >= 3.12 (PEP 384); older versions get a regular wheel.
+wheel.py-api = "cp312"
+wheel.packages = ["src/scan135"]
+# Only our own install rules: the C++ library's headers, static libraries and
+# CMake package files (component "Unspecified") stay out of the wheel.
+install.components = ["python"]
+sdist.exclude = [".github", "build"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+markers = ["hardware: needs a connected OpticFilm 135i and SCAN135_MODEL_FILE"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PL", "PT", "D"]
+ignore = ["D105", "D107", "PLR0913", "PLR2004"]
+pydocstyle.convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR2004"]
+"examples/**" = ["D", "T201"]
+
+[tool.mypy]
+strict = true
+files = ["src/scan135", "tests", "examples"]
