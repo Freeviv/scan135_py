@@ -55,8 +55,10 @@ through `auditwheel repair`, as the release workflow does.
 
 **Prebuilt wheels** are attached to each [GitHub release](https://github.com/Freeviv/scan135_py/releases):
 Linux x86_64 and aarch64, glibc (manylinux_2_28) and musl (musllinux_1_2), for CPython
-3.10, 3.11 and one abi3 wheel for 3.12 and later. They bundle libusb. Install one with
-`pip install <wheel file>`.
+3.10, 3.11 and one abi3 wheel for 3.12 and later. Install one with `pip install <wheel file>`.
+The wheels bundle libusb (LGPL-2.1-or-later) as a replaceable shared library; its exact
+source is attached to the same release. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+for all bundled components, their licenses and how to use your own libusb.
 
 **Device access** and the **model file** work as for the C++ library. Install
 `packaging/udev/60-scan135.rules` from scan135 to `/etc/udev/rules.d/`. You also need
@@ -170,8 +172,11 @@ Layout:
 
 The workflow `.github/workflows/release.yml` then checks that the tag matches the version,
 builds the sdist and the wheels with [cibuildwheel](https://cibuildwheel.pypa.io/) (settings
-in `[tool.cibuildwheel]`), runs the test suite against every wheel and attaches all files to
-the release, usually within 15 minutes. Pull requests that touch the build run the same
+in `[tool.cibuildwheel]`), runs the test suite against every wheel, checks that each bundles
+only libusb and carries the license files, and attaches all files plus the libusb source
+tarball to the release, usually within 15 minutes. To update libusb, change
+`tools/libusb.env` (version, URL, checksum of a signature-verified tarball) and the version
+in `THIRD_PARTY_NOTICES.md`. Pull requests that touch the build run the same
 build without uploading. Locally: `pipx run cibuildwheel --platform linux` (needs Docker).
 
 ## License
