@@ -134,14 +134,17 @@ def remove_dust(
             if max_defect_fraction is not None and stats.defect_fraction > max_defect_fraction:
                 # Raised inside the writer's context: the output file is removed.
                 raise ValueError(
-                    f"{stats.defect_fraction:.1%} of the film counts as defect: the IR channel follows"
-                    " the picture (silver black-and-white film or Kodachrome?); nothing written"
+                    f"{stats.defect_fraction:.1%} of the film counts as defect: the IR channel"
+                    " follows the picture (silver black-and-white film or Kodachrome?);"
+                    " nothing written"
                 )
     return stats
 
 
 @overload
-def find_frames(source: StrPath, *, dpi: int | None = None, inset_mm: float = 0.2) -> FrameLayout: ...
+def find_frames(
+    source: StrPath, *, dpi: int | None = None, inset_mm: float = 0.2
+) -> FrameLayout: ...
 @overload
 def find_frames(source: NDArray[np.uint16], *, dpi: int, inset_mm: float = 0.2) -> FrameLayout: ...
 def find_frames(
