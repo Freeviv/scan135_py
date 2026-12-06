@@ -75,9 +75,7 @@ def test_request_value_semantics() -> None:
 # ---- plan ----------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("dpi", "width"), [(600, 864), (1200, 1728), (2400, 3456), (7200, 10368)]
-)
+@pytest.mark.parametrize(("dpi", "width"), [(600, 864), (1200, 1728), (2400, 3456), (7200, 10368)])
 def test_plan_width(dpi: int, width: int) -> None:
     plan = scan135.plan(ScanRequest(dpi, 10))
     assert plan.width == width
