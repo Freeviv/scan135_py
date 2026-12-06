@@ -11,13 +11,11 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-# The C++ library is linked statically into the extension module, a shared object.
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 option(SCAN135_PY_SYSTEM_LIBRARY "Use an installed scan135 (find_package) instead of fetching it" OFF)
 option(SCAN135_PY_STUBS "Generate the type stub _core.pyi (imports the module at build time)" ON)
-# The release commit of 0.1.0-beta.1 (the tag v0.1.0-beta.1 is not on the remote).
-set(SCAN135_PY_GIT_TAG "ca2041e6c4b95d3ca9c56b64579be4f843275016"
+# The commit of the tag v0.1.0-beta.2 (a hash, so that configuring needs no fetch to check it).
+set(SCAN135_PY_GIT_TAG "561f15fa5c66c98dbf5970dd03e98f949305a89a"
     CACHE STRING "Commit or tag of https://github.com/Freeviv/scan135 to build against")
 
 # ---------------------------------------------------------------------------
@@ -29,6 +27,10 @@ find_package(nanobind CONFIG REQUIRED)
 # ---------------------------------------------------------------------------
 # The scan135 C++ library (public targets scan135::usb, scan135::tiff)
 # ---------------------------------------------------------------------------
+# Needs 0.1.0-beta.2 or later (pointer overloads, cancellable waits, kSupportedDpi). The
+# CMake package version has no pre-release part: an installed beta.1 is found, but the
+# extension does not compile against it.
+# As a subproject, scan135 builds position-independent libraries and adds no install rules.
 if(SCAN135_PY_SYSTEM_LIBRARY)
     find_package(scan135 0.1 CONFIG REQUIRED)
 else()

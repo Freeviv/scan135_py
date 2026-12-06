@@ -50,11 +50,12 @@ public:
 
     auto push(const InArray& rgbi) -> LineList
     {
-        const Samples line = to_samples(rgbi, width_ * 4, "line");
+        const std::size_t size = width_ * 4;
+        const std::uint16_t* line = line_data(rgbi, size, "line");
         const auto lock = busy_.acquire();
         {
             nb::gil_scoped_release release;
-            remover_.push(line);
+            remover_.push(line, size);
         }
         return to_list(pending_, 3);
     }
@@ -89,10 +90,11 @@ public:
 
     void push(const InArray& line)
     {
-        const Samples samples = to_samples(line, width_ * channels_, "line");
+        const std::size_t size = width_ * channels_;
+        const std::uint16_t* data = line_data(line, size, "line");
         const auto lock = busy_.acquire();
         nb::gil_scoped_release release;
-        finder_.push(samples);
+        finder_.push(data, size);
     }
 
     void push_image(const InArray& image)
@@ -108,7 +110,7 @@ public:
         const std::size_t lines = image.size() / per_line;
         nb::gil_scoped_release release;
         for (std::size_t i = 0; i < lines; ++i) {
-            finder_.push(Samples(data + i * per_line, data + (i + 1) * per_line));
+            finder_.push(data + i * per_line, per_line);
         }
     }
 
@@ -137,11 +139,12 @@ public:
 
     auto push(const InArray& line) -> FrameLineList
     {
-        const Samples samples = to_samples(line, width_ * channels_, "line");
+        const std::size_t size = width_ * channels_;
+        const std::uint16_t* data = line_data(line, size, "line");
         const auto lock = busy_.acquire();
         {
             nb::gil_scoped_release release;
-            splitter_.push(samples);
+            splitter_.push(data, size);
         }
         nb::list out;
         for (auto& [frame, part] : pending_) {
@@ -225,7 +228,15 @@ void bind_image(nb::module_& m)
                            "grow={}, search={}, min_film_level={})")
                 .format(o.radius, o.threshold, o.min_drop, o.dense_fraction, o.opaque, o.grow, o.search,
                         o.min_film_level);
-        });
+        })
+        .def(
+            "__eq__", [](const img::DustOptions& a, const img::DustOptions& b) { return a == b; }, nb::is_operator())
+        .def("__copy__", [](const img::DustOptions& o) { return o; })
+        .def(
+            "__deepcopy__", [](const img::DustOptions& o, nb::handle /*memo*/) { return o; }, nb::arg("memo"));
+
+    // A mutable value type: equality, but no hash (as a dataclass with eq=True).
+    nb::type<img::DustOptions>().attr("__hash__") = nb::none();
 
     nb::class_<img::DustStats>(m, "DustStats", "What the dust removal did (read-only).")
         .def_ro("pixels", &img::DustStats::pixels, "All pixels.")
@@ -325,11 +336,7 @@ void bind_image(nb::module_& m)
             "``(lines, columns)`` slices for numpy indexing.")
         .def("__repr__", &frame_repr)
         .def(
-            "__eq__",
-            [](const img::Frame& a, const img::Frame& b) {
-                return a.x == b.x && a.y == b.y && a.width == b.width && a.height == b.height && a.empty == b.empty;
-            },
-            nb::is_operator())
+            "__eq__", [](const img::Frame& a, const img::Frame& b) { return a == b; }, nb::is_operator())
         .def("__hash__",
              [](const img::Frame& f) { return nb::hash(nb::make_tuple(f.x, f.y, f.width, f.height, f.empty)); });
 

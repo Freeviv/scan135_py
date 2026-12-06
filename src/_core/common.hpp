@@ -27,11 +27,14 @@ using LineArray = nb::ndarray<nb::numpy, std::uint16_t, nb::ndim<2>, nb::c_conti
 using ImageArray = nb::ndarray<nb::numpy, std::uint16_t, nb::ndim<3>, nb::c_contig>;
 
 /**
- * Copies an input array into a line, checking its sample count.
+ * Checks an input array's sample count and returns its data, to be read in place.
+ *
+ * The pointer stays valid as long as @p array (which holds a reference to the
+ * Python object) lives, also with the GIL released.
  * @param what Named in the error message, e.g. "line".
- * @param expected Required number of samples (0: any).
+ * @param expected Required number of samples.
  */
-auto to_samples(const InArray& array, std::size_t expected, const char* what) -> Samples;
+auto line_data(const InArray& array, std::size_t expected, const char* what) -> const std::uint16_t*;
 
 /** Hands a line to Python without copying it again: (size / channels, channels). Needs the GIL. */
 auto to_line_array(Samples&& samples, std::size_t channels) -> LineArray;

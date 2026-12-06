@@ -10,7 +10,7 @@ from scan135 import FilmMode, ScanRequest
 
 
 def test_versions() -> None:
-    assert scan135.LIBRARY_VERSION == "0.1.0-beta.1"
+    assert scan135.LIBRARY_VERSION == "0.1.0-beta.2"
     assert scan135.LIBRARY_VERSION_INFO == (0, 1, 0)
     assert isinstance(scan135.__version__, str)
 
@@ -29,6 +29,14 @@ def test_supported_dpi() -> None:
     assert scan135.SUPPORTED_DPI == (600, 1200, 1800, 2400, 3600, 7200)
     assert all(scan135.is_supported_dpi(dpi) for dpi in scan135.SUPPORTED_DPI)
     assert not scan135.is_supported_dpi(300)
+
+
+def test_max_scan_lines() -> None:
+    assert scan135.HOLDER_INCHES == 10
+    assert scan135.max_scan_lines(600) == 6000
+    assert scan135.max_scan_lines(7200) == scan135.HOLDER_INCHES * 7200
+    with pytest.raises(ValueError, match="resolution"):
+        scan135.max_scan_lines(500)
 
 
 # ---- ScanRequest ---------------------------------------------------------
@@ -55,6 +63,8 @@ def test_whole_holder() -> None:
     request = ScanRequest.whole_holder(2400, infrared=True)
     assert request.lines == scan135.HOLDER_INCHES * 2400
     assert request.infrared
+    with pytest.raises(ValueError, match="resolution"):
+        ScanRequest.whole_holder(500)
 
 
 def test_request_value_semantics() -> None:
@@ -134,6 +144,19 @@ def test_decode_event() -> None:
     assert event == scan135.decode_event(0x08)
     assert hash(event) == hash(scan135.decode_event(0x08))
     assert scan135.decode_event(0x99).kind is scan135.Event.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [
+        (0x20, "positive button"),
+        (0x40, "negative button"),
+        (0x04, "custom button"),
+        (0x44, "eject button"),
+    ],
+)
+def test_event_names_are_lower_case(code: int, name: str) -> None:
+    assert str(scan135.decode_event(code)) == name
 
 
 # ---- errors --------------------------------------------------------------

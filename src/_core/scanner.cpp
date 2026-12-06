@@ -43,6 +43,40 @@ using scan135::genesys::ScanRequest;
 /** Lines between two checks for Ctrl+C while no Python code runs. */
 constexpr std::size_t kSignalCheckLines = 64;
 
+/**
+ * The `cancelled` check of the library's waits: ends them when a signal handler
+ * raised (Ctrl+C), keeping the exception for rethrow().
+ *
+ * The library asks it at least every 250 ms, without the GIL.
+ */
+class InterruptCheck {
+public:
+    [[nodiscard]] auto callback() -> std::function<bool()>
+    {
+        return [this] {
+            nb::gil_scoped_acquire gil;
+            if (PyErr_CheckSignals() == 0) {
+                return false;
+            }
+            error_.emplace(); // takes the raised exception, e.g. KeyboardInterrupt
+            return true;
+        };
+    }
+
+    /** Raises the exception that cancelled the wait, if any. Needs the GIL. */
+    void rethrow()
+    {
+        if (error_) {
+            nb::python_error error = std::move(*error_);
+            error_.reset();
+            throw error;
+        }
+    }
+
+private:
+    std::optional<nb::python_error> error_;
+};
+
 class PyScanner {
 public:
     explicit PyScanner(const std::filesystem::path& model_file) : scanner_(scan135::usb::open_scanner(model_file)) {}
@@ -211,7 +245,11 @@ void bind_scanner(nb::module_& m)
                         prompt(p);
                     };
                 }
-                return self.use([&](Scanner& s) { return s.load_holder(wait, callback); });
+                InterruptCheck interrupt;
+                const bool loaded =
+                    self.use([&](Scanner& s) { return s.load_holder(wait, callback, interrupt.callback()); });
+                interrupt.rethrow();
+                return loaded;
             },
             nb::arg("timeout") = 120.0, nb::arg("prompt").none() = nb::none(),
             nb::sig("def load_holder(self, timeout: float | datetime.timedelta = 120.0, "
@@ -226,6 +264,8 @@ void bind_scanner(nb::module_& m)
             "Returns:\n"
             "    True if a holder is inside, False if nothing happened within the timeout.\n\n"
             "Raises:\n"
+            "    KeyboardInterrupt: Ctrl+C while waiting for the user (noticed within 250 ms); nothing\n"
+            "        has moved then. A feed already started is not interrupted.\n"
             "    ProtocolError: the scanner is not initialised, or the feed failed.")
         .def(
             "eject_holder", [](PyScanner& self) { self.use([](Scanner& s) { s.eject_holder(); }); },
@@ -263,7 +303,9 @@ void bind_scanner(nb::module_& m)
             "    request: what to scan.\n"
             "    sink: called with every output line, a ``(width, channels)`` uint16 array (R, G, B\n"
             "        and IR with ``request.infrared``). It runs inside the USB read loop: keep it short.\n"
-            "        An exception raised by it ends the scan and propagates.\n"
+            "        An exception raised by it ends the scan and propagates at once, without waiting\n"
+            "        for the holder; the scanner drives it home by itself within seconds. Wait until\n"
+            "        :meth:`holder_position` is ``INSIDE`` before the next scan.\n"
             "    calibration: an earlier calibration of the same mode, instead of a new one.\n\n"
             "Raises:\n"
             "    ValueError: an unsupported request, or a calibration of another mode.\n"
@@ -287,13 +329,18 @@ void bind_scanner(nb::module_& m)
             "wait_for_event",
             [](PyScanner& self, nb::handle timeout) {
                 const auto wait = to_milliseconds(timeout);
-                return self.use([wait](Scanner& s) { return s.wait_for_event(wait); });
+                InterruptCheck interrupt;
+                auto event = self.use([&](Scanner& s) { return s.wait_for_event(wait, interrupt.callback()); });
+                interrupt.rethrow();
+                return event;
             },
             nb::arg("timeout"),
             nb::sig("def wait_for_event(self, timeout: float | datetime.timedelta) -> DeviceEvent | None"),
             "Waits for the next button press or holder insertion.\n\n"
             "Returns:\n"
-            "    The event, or None after the timeout.");
+            "    The event, or None after the timeout.\n\n"
+            "Raises:\n"
+            "    KeyboardInterrupt: Ctrl+C while waiting (noticed within 250 ms).");
 }
 
 } // namespace scan135py

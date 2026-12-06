@@ -29,11 +29,6 @@ using scan135::genesys::ScanGeometry;
 using scan135::genesys::ScanPlan;
 using scan135::genesys::ScanRequest;
 
-/** Resolutions the library accepts, in ascending order. */
-constexpr unsigned kSupportedDpi[] = {600, 1200, 1800, 2400, 3600, 7200};
-/** ScanRequest::lines is limited to this many inches of the holder (AreaPage). */
-constexpr unsigned kHolderInches = 10;
-
 auto request_repr(const ScanRequest& r) -> nb::str
 {
     return nb::str("ScanRequest(dpi={!r}, lines={!r}, film={!r}, infrared={!r})")
@@ -57,14 +52,8 @@ void bind_types(nb::module_& m)
         nb::make_tuple(scan135::kVersionMajor, scan135::kVersionMinor, scan135::kVersionPatch);
     m.attr("VENDOR_ID") = scan135::kPlustekVendorId;
     m.attr("PRODUCT_ID") = scan135::kOpticFilm135iProductId;
-    {
-        nb::list dpis;
-        for (const unsigned dpi : kSupportedDpi) {
-            dpis.append(dpi);
-        }
-        m.attr("SUPPORTED_DPI") = nb::tuple(dpis);
-    }
-    m.attr("HOLDER_INCHES") = kHolderInches;
+    m.attr("SUPPORTED_DPI") = to_tuple(scan135::genesys::kSupportedDpi);
+    m.attr("HOLDER_INCHES") = scan135::genesys::kHolderAreaInches;
 
     // ---- enums -----------------------------------------------------------
     nb::enum_<FilmMode>(m, "FilmMode", "Film type: selects the model file section and, for negatives, a wider window.")
@@ -94,7 +83,7 @@ void bind_types(nb::module_& m)
     // ---- ScanRequest -----------------------------------------------------
     nb::class_<ScanRequest>(m, "ScanRequest",
                             "What to scan.\n\n"
-                            "``lines`` counts output lines from the holder head, 1 to ``HOLDER_INCHES * dpi``; "
+                            "``lines`` counts output lines from the holder head, 1 to :func:`max_scan_lines`; "
                             "see :meth:`whole_holder`. Invalid requests are reported by :func:`plan` and the "
                             "scan functions, before the device is touched.")
         .def(
@@ -107,10 +96,12 @@ void bind_types(nb::module_& m)
         .def_static(
             "whole_holder",
             [](unsigned dpi, FilmMode film, bool infrared) {
-                return ScanRequest{dpi, film, infrared, std::size_t{kHolderInches} * dpi};
+                return ScanRequest{dpi, film, infrared, scan135::genesys::max_scan_lines(dpi)};
             },
             nb::arg("dpi") = 600U, nb::kw_only(), nb::arg("film") = FilmMode::Positive,
-            nb::arg("infrared") = false, "A request for the whole holder (``HOLDER_INCHES`` inches).")
+            nb::arg("infrared") = false,
+            "A request for the whole holder (``HOLDER_INCHES`` inches).\n\n"
+            "Raises:\n    ValueError: for an unsupported resolution.")
         .def_rw("dpi", &ScanRequest::dpi, "600, 1200, 1800, 2400, 3600 or 7200 (see ``SUPPORTED_DPI``).")
         .def_rw("lines", &ScanRequest::lines, "Output lines wanted, from the holder head.")
         .def_rw("film", &ScanRequest::film, "Positive or negative film.")
@@ -118,10 +109,7 @@ void bind_types(nb::module_& m)
         .def("__repr__", &request_repr)
         .def(
             "__eq__",
-            [](const ScanRequest& a, const ScanRequest& b) {
-                return a.dpi == b.dpi && a.lines == b.lines && a.film == b.film && a.infrared == b.infrared;
-            },
-            nb::is_operator())
+            [](const ScanRequest& a, const ScanRequest& b) { return a == b; }, nb::is_operator())
         .def("__getstate__", [](const ScanRequest& r) { return std::make_tuple(r.dpi, r.lines, r.film, r.infrared); })
         .def("__setstate__",
              [](ScanRequest& r, const std::tuple<unsigned, std::size_t, FilmMode, bool>& s) {
@@ -184,7 +172,10 @@ void bind_types(nb::module_& m)
           "Raises:\n    ValueError: for an unsupported request (resolution, line count).");
     m.def(
         "is_supported_dpi", [](unsigned dpi) { return scan135::genesys::is_supported_dpi(dpi); }, nb::arg("dpi"),
-          "Whether the library scans at this resolution.");
+          "Whether the library scans at this resolution (one of ``SUPPORTED_DPI``).");
+    m.def("max_scan_lines", &scan135::genesys::max_scan_lines, nb::arg("dpi"),
+          "The most lines a scan can have at a resolution: the whole holder, ``HOLDER_INCHES * dpi``.\n\n"
+          "Raises:\n    ValueError: for an unsupported resolution.");
 
     // ---- Calibration -----------------------------------------------------
     nb::class_<device::LevelStats>(m, "LevelStats", "Per-channel level summary of a calibration read (read-only).")
@@ -252,8 +243,7 @@ void bind_types(nb::module_& m)
                  return nb::str("DeviceEvent(kind={!r}, code=0x{:02X})").format(e.kind, e.code);
              })
         .def(
-            "__eq__", [](const DeviceEvent& a, const DeviceEvent& b) { return a.kind == b.kind && a.code == b.code; },
-            nb::is_operator())
+            "__eq__", [](const DeviceEvent& a, const DeviceEvent& b) { return a == b; }, nb::is_operator())
         .def("__hash__", [](const DeviceEvent& e) { return nb::hash(nb::make_tuple(e.kind, e.code)); });
     m.def(
         "decode_event", [](std::uint8_t code) { return device::decode_event(code); }, nb::arg("code"),
