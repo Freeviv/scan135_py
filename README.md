@@ -7,15 +7,15 @@ and split frames from Python scripts, with numpy arrays as image data.
 ```python
 import scan135
 
-request = scan135.ScanRequest.whole_holder(1200)          # 10 inches at 1200 dpi
+request = scan135.ScanRequest.whole_holder(1200)  # 10 inches at 1200 dpi
 with scan135.Scanner("Scanapi_07b3_1436.ini") as scanner:
-    scanner.initialise()                                  # power-on, if not done yet
-    if scanner.load_holder(timeout=120, prompt=print):    # waits for the user
+    scanner.initialise()  # power-on, if not done yet
+    if scanner.load_holder(timeout=120, prompt=print):  # waits for the user
         scanner.scan_to_tiff(request, "holder.tif")
         scanner.eject_holder()
 
 for frame, path in scan135.split_frames("holder.tif", "frame"):
-    print(frame, "->", path)                              # frame_1.tif, frame_2.tif, ...
+    print(frame, "->", path)  # frame_1.tif, frame_2.tif, ...
 ```
 
 Status: follows scan135 **0.1.0-beta.2**. Both the C++ API and these bindings may still
