@@ -1,6 +1,8 @@
 name: Release
 
-# Builds the sdist and Linux wheels and attaches them to a GitHub release.
+# Builds the sdist and Linux wheels and attaches them to a GitHub release,
+# together with the exact libusb source the wheels bundle (LGPL-2.1; see
+# THIRD_PARTY_NOTICES.md).
 #
 # - release published: build, test, and upload to that release (no manual step)
 # - pull request touching the build: build and test only, so packaging breaks
@@ -17,6 +19,9 @@ on:
       - pyproject.toml
       - CMakeLists.txt
       - src/_core/**
+      - tools/**
+      - LICENSES/**
+      - THIRD_PARTY_NOTICES.md
   workflow_dispatch:
 
 permissions:
@@ -76,15 +81,36 @@ jobs:
       - uses: pypa/cibuildwheel@v4.3.5
         with:
           output-dir: wheelhouse
+      - name: Check bundled libraries and license files
+        run: python3 tools/check-wheels.py wheelhouse/*.whl
       - uses: actions/upload-artifact@v7
         with:
           name: dist-wheels-${{ matrix.arch }}
           path: wheelhouse/*.whl
 
+  libusb-source:
+    name: libusb source
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The tarball the wheels were built from (tools/build-libusb.sh), checked
+      # against the same pinned checksum.
+      - name: Download and verify
+        run: |
+          . tools/libusb.env
+          mkdir libusb-source
+          file="libusb-source/libusb-$LIBUSB_VERSION.tar.bz2"
+          curl -sSfL -o "$file" "$LIBUSB_URL"
+          echo "$LIBUSB_SHA256  $file" | sha256sum -c -
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source-libusb
+          path: libusb-source/*
+
   upload:
     name: attach to release
     if: github.event_name == 'release'
-    needs: [sdist, wheels]
+    needs: [sdist, wheels, libusb-source]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,12 +120,17 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: source-libusb
+          path: libusb-source
       - name: Check metadata
         run: pipx run twine check --strict dist/*
+      # One upload: the wheels never appear on the release without the libusb source.
       - name: Upload
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          ls -l dist
-          gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          ls -l dist libusb-source
+          gh release upload "$TAG" dist/* libusb-source/* --repo "$GITHUB_REPOSITORY" --clobber
