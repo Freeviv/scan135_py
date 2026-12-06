@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +30,18 @@ def test_dust_options_scale_with_dpi() -> None:
     assert (high.radius, high.search, high.grow) == (28, 56, 2)
     assert DustOptions(radius=5).radius == 5
     assert "radius=7" in repr(low)
+
+
+def test_dust_options_value_semantics() -> None:
+    a = DustOptions.for_dpi(600)
+    assert a == DustOptions.for_dpi(600)
+    assert a != DustOptions.for_dpi(2400)
+    assert a != "not options"
+    with pytest.raises(TypeError):
+        hash(a)
+    b = copy.copy(a)
+    b.radius = 3
+    assert a.radius == 7
 
 
 def run_remover(remover: DustRemover, image: np.ndarray) -> np.ndarray:

@@ -4,7 +4,7 @@ build-backend = "scikit_build_core.build"
 
 [project]
 name = "scan135"
-version = "0.1.0b1"
+version = "0.1.0b2"
 description = "Python bindings for scan135, the native driver library for the Plustek OpticFilm 135i film scanner"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -40,8 +40,8 @@ build-dir = "build/{wheel_tag}"
 # One abi3 wheel for every CPython >= 3.12 (PEP 384); older versions get a regular wheel.
 wheel.py-api = "cp312"
 wheel.packages = ["src/scan135"]
-# Only our own install rules: the C++ library's headers, static libraries and
-# CMake package files (component "Unspecified") stay out of the wheel.
+# Only our own install rules. scan135 adds none as a subproject (SCAN135_INSTALL is off);
+# this also keeps its files out if it is configured with SCAN135_INSTALL=ON.
 install.components = ["python"]
 sdist.exclude = [".github", "build"]
 

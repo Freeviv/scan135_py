@@ -18,7 +18,7 @@ for frame, path in scan135.split_frames("holder.tif", "frame"):
     print(frame, "->", path)  # frame_1.tif, frame_2.tif, ...
 ```
 
-Status: follows scan135 **0.1.0-beta.1**. Both the C++ API and these bindings may still
+Status: follows scan135 **0.1.0-beta.2**. Both the C++ API and these bindings may still
 change. The bindings use only the library's public headers.
 
 ## Standards followed
@@ -65,8 +65,9 @@ Everything is in the `scan135` package. Each class and function has docstrings a
 
 Lines are `numpy.uint16` arrays shaped `(width, channels)`. Whole images are
 `(lines, width, channels)`. Channels are R, G, B, plus IR for `infrared=True` scans.
-`scan135.plan(request)` gives the shape before scanning. Values are linear sensor values
-after shading. Negatives are not inverted. Open light clips at 65535 on purpose.
+`scan135.plan(request)` gives the shape before scanning. `SUPPORTED_DPI` lists the
+resolutions, `max_scan_lines(dpi)` the most lines (the whole holder). Values are linear
+sensor values after shading. Negatives are not inverted. Open light clips at 65535 on purpose.
 
 ### Scanning
 
@@ -102,9 +103,12 @@ The streaming classes (`DustRemover`, `FrameSplitter`) return the finished lines
 - One `Scanner` serves one call at a time. A second call while one runs raises
   `RuntimeError` instead of corrupting the device state. This covers calls from another
   thread and calls from a `sink` or `prompt` callback.
-- Ctrl+C (or any exception raised in `sink`) ends a scan. The library then switches the lamp
-  off and ends the session, but the holder may not be home: check `holder_position()`.
-  `load_holder()` and `wait_for_event()` cannot be interrupted before their timeout.
+- Ctrl+C (or any exception raised in `sink`) ends a scan. The library ends the scan,
+  switches the lamp off and raises at once. The scanner then drives the holder home by
+  itself within a few seconds: wait until `holder_position()` is `INSIDE` before the next
+  scan or `eject_holder()`.
+- Ctrl+C also ends `load_holder()` and `wait_for_event()` while they wait (within 250 ms)
+  and raises `KeyboardInterrupt`. Nothing has moved then; a feed already started finishes.
 
 ### Errors
 
@@ -123,8 +127,17 @@ All four `scan135` exceptions derive from `scan135.Error`, a `RuntimeError`.
 
 `Scanner.protocol()`, `transport()`, `model()`, `MotionTiming` and the `genesys::`,
 `config::` and `device::` free functions are for driver development, not scripting. They are
-left out. See [UPSTREAM_SUGGESTIONS.md](UPSTREAM_SUGGESTIONS.md) for what would make a
-Python-side test transport possible.
+left out. A transport implemented in Python is planned (see below).
+
+### Planned
+
+- **USB transport in Python.** Expose `scan135.usb.Transport` for subclassing, so a
+  `Scanner` can run on a transport written in Python: a simulator for tests without
+  hardware, or a replay of a recorded USB capture. Since 0.1.0-beta.2 the library takes
+  the transport as a `std::shared_ptr`, so the bindings can keep the Python object alive
+  for as long as the scanner uses it. Open questions: the GIL around each transfer (one
+  call per USB transfer, so per-call overhead matters during scans), and how exceptions
+  raised in Python map to the library's `UsbError`.
 
 ## Development
 

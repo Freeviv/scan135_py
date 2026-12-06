@@ -11,7 +11,6 @@
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/tuple.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -44,11 +43,12 @@ public:
 
     void write_line(const InArray& line)
     {
-        const Samples samples = to_samples(line, line_samples(), "line");
+        const std::size_t size = line_samples();
+        const std::uint16_t* data = line_data(line, size, "line");
         const auto lock = busy_.acquire();
         auto& writer = open_writer();
         nb::gil_scoped_release release;
-        writer.write_line(samples);
+        writer.write_line(data, size);
     }
 
     void write(const InArray& image)
@@ -64,10 +64,8 @@ public:
         const std::uint16_t* data = image.data();
         const std::size_t lines = image.size() / per_line;
         nb::gil_scoped_release release;
-        Samples line(per_line);
         for (std::size_t i = 0; i < lines; ++i) {
-            std::copy(data + i * per_line, data + (i + 1) * per_line, line.begin());
-            writer.write_line(line);
+            writer.write_line(data + i * per_line, per_line);
         }
     }
 

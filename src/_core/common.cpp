@@ -9,16 +9,15 @@
 
 namespace scan135py {
 
-auto to_samples(const InArray& array, std::size_t expected, const char* what) -> Samples
+auto line_data(const InArray& array, std::size_t expected, const char* what) -> const std::uint16_t*
 {
     const std::size_t size = array.size();
-    if (expected != 0 && size != expected) {
+    if (size != expected) {
         throw nb::value_error((std::string(what) + " has " + std::to_string(size) + " samples, expected " +
                                std::to_string(expected))
                                   .c_str());
     }
-    const std::uint16_t* first = array.data();
-    return size == 0 ? Samples{} : Samples(first, first + size);
+    return array.data();
 }
 
 auto to_line_array(Samples&& samples, std::size_t channels) -> LineArray

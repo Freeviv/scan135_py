@@ -55,6 +55,7 @@ from ._core import (
     TiffWriter,
     decode_event,
     is_supported_dpi,
+    max_scan_lines,
     plan,
     read_holder_code,
 )
@@ -107,6 +108,7 @@ __all__ = [
     "decode_event",
     "find_frames",
     "is_supported_dpi",
+    "max_scan_lines",
     "plan",
     "read_holder_code",
     "read_tiff",
