@@ -45,6 +45,24 @@ wheel.packages = ["src/scan135"]
 install.components = ["python"]
 sdist.exclude = [".github", "build"]
 
+# Release wheels (.github/workflows/release.yml). Linux only, like the C++ library.
+# cp312 builds the abi3 wheel; cibuildwheel reuses it for 3.13+ and only tests it there.
+[tool.cibuildwheel]
+build = ["cp310-*", "cp311-*", "cp312-*", "cp313-*", "cp314-*"]
+skip = ["*-musllinux_i686", "*-manylinux_i686"]
+build-frontend = "build"
+test-groups = ["test"]
+test-sources = ["tests", "pyproject.toml"]
+test-command = "pytest tests"
+
+[tool.cibuildwheel.linux]
+# auditwheel copies libusb into the wheel; zlib is a manylinux system library and stays out.
+before-all = "dnf install -y libusbx-devel zlib-devel"
+
+[[tool.cibuildwheel.overrides]]
+select = "*-musllinux*"
+before-all = "apk add --no-cache libusb-dev zlib-dev"
+
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]

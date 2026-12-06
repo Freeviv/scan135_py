@@ -51,7 +51,12 @@ pip install . -Ccmake.define.SCAN135_PY_SYSTEM_LIBRARY=ON                       
 ```
 
 The extension links libusb dynamically. For wheels that run on other machines, run them
-through `auditwheel repair`.
+through `auditwheel repair`, as the release workflow does.
+
+**Prebuilt wheels** are attached to each [GitHub release](https://github.com/Freeviv/scan135_py/releases):
+Linux x86_64 and aarch64, glibc (manylinux_2_28) and musl (musllinux_1_2), for CPython
+3.10, 3.11 and one abi3 wheel for 3.12 and later. They bundle libusb. Install one with
+`pip install <wheel file>`.
 
 **Device access** and the **model file** work as for the C++ library. Install
 `packaging/udev/60-scan135.rules` from scan135 to `/etc/udev/rules.d/`. You also need
@@ -157,6 +162,17 @@ Layout:
 | `src/scan135/` | the Python package: re-exports, exceptions, file helpers |
 | `tests/` | pytest suite (no scanner needed, except `test_hardware.py`) |
 | `examples/scan_holder.py` | scan a holder, remove dust, split frames |
+
+### Making a release
+
+1. Set `version` in `pyproject.toml` (PEP 440, e.g. `0.1.0b2`) and merge it into `main`.
+2. Publish a GitHub release whose tag is that version, e.g. `v0.1.0b2` or `v0.1.0-beta.2`.
+
+The workflow `.github/workflows/release.yml` then checks that the tag matches the version,
+builds the sdist and the wheels with [cibuildwheel](https://cibuildwheel.pypa.io/) (settings
+in `[tool.cibuildwheel]`), runs the test suite against every wheel and attaches all files to
+the release, usually within 15 minutes. Pull requests that touch the build run the same
+build without uploading. Locally: `pipx run cibuildwheel --platform linux` (needs Docker).
 
 ## License
 
