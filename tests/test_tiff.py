@@ -91,7 +91,7 @@ def test_closed_writer_rejects_lines(tmp_path: Path) -> None:
 
 
 def test_invalid_format(tmp_path: Path) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="unsupported channel count 2"):
         TiffWriter(tmp_path / "a.tif", 4, 4, channels=2)
     assert not (tmp_path / "a.tif").exists()
 

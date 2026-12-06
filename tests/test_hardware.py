@@ -29,7 +29,7 @@ def test_open_and_query(model_file: Path) -> None:
 
 def test_timeouts_are_validated(model_file: Path) -> None:
     with scan135.Scanner(model_file) as scanner:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="not negative"):
             scanner.wait_for_event(-1)
         with pytest.raises(TypeError):
             scanner.wait_for_event("soon")  # type: ignore[arg-type]
